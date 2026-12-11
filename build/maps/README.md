@@ -7,6 +7,7 @@ for tiles, search, and routing. Output is a single region-agnostic zip:
 dist/maps-<date>.zip
 ├── manifest.json          (region name lives here, not in any path)
 ├── tiles.pmtiles          (Planetiler PMTiles, MapLibre-compatible)
+├── campgrounds.tcpack     (campgrounds + their OSM detail, for the Almanac map)
 ├── photon_data.tar        (Photon geocoding index)
 └── valhalla_tiles.tar     (Valhalla routing tiles)
 ```
@@ -224,10 +225,52 @@ regions does not clobber the previous region's cached PBF or Photon archive.
    no import step.
 4. **Valhalla tile build** — reads the merged PBF, produces the routing tile
    pack.
-5. **Package** — computes SHA-256 for each artifact, writes `manifest.json`
+5. **Campgrounds** — cuts every campground (`tourism=camp_site` /
+   `caravan_site`) and the OSM features inside a box around it out of the
+   merged PBF into `campgrounds.tcpack`. See [Campground extract](#campground-extract).
+6. **Package** — computes SHA-256 for each artifact, writes `manifest.json`
    (region name embedded, not in the path), zips into
    `dist/maps-<date>.zip`. Same-day rebuilds get a monotonic suffix
    (`.2`, `.3`, ...) — no user prompt.
+
+## Campground extract
+
+The TrailCurrent Almanac e-paper display shows a map of the campground the
+vehicle is at. `tiles.pmtiles` can't supply it: the OpenMapTiles profile
+reduces a campground to one POI and drops campsites, cabins and dump
+stations. Stage 5 keeps that detail for just the campgrounds, using the same
+merged PBF and the `pbf-update` image (osmium + pyosmium):
+
+1. `osmium tags-filter` keeps only the campgrounds.
+2. [`scripts/campgrounds.py`](scripts/campgrounds.py) `camps` builds each
+   campground's outline (or point) and a box around it: the outline's extent
+   plus 100 m, or 800 × 800 m around a campground mapped only as a point.
+3. `osmium extract` cuts everything inside those boxes out of the merged PBF
+   in one pass, then `tags-filter` keeps the feature kinds the map draws.
+4. `campgrounds.py pack` classifies the features (campsites, cabins,
+   buildings, roads, paths, water, woods, toilets, showers, water taps, dump
+   stations, …), clips them to each box and writes the pack: a gzip'd JSON
+   index followed by one gzip'd JSON blob per campground, so the backend can
+   load a single campground with plain Node and no extra dependencies. The
+   format is documented at the top of `campgrounds.py`.
+
+Measured on 2026-11-18: California has 4,088 campgrounds (1,778 with
+outlines), 135,859 features, an 8.4 MB pack, in 43 s.
+
+On the device, the backend's `almanac-map` service
+([`containers/backend/src/services/almanac-map.js`](../../containers/backend/src/services/almanac-map.js))
+reads `campgrounds.tcpack` from the applied bundle, finds the campground the
+vehicle is at, and publishes a drawing list retained on `local/almanac/map`.
+
+To rebuild only this stage (e.g. after improving the extractor):
+
+```sh
+rm work/<region>/campgrounds/campgrounds.tcpack
+./build.sh --region <region>
+```
+
+Bundles built before this stage have no `campgrounds.tcpack`; they still
+install and work, and the Almanac shows "No campground data".
 
 ## Common invocations
 

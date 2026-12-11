@@ -90,7 +90,7 @@ log "extracting to $SCRATCH"
 unzip -q -d "$SCRATCH" "$BUNDLE"
 
 # === Check 1: exact file set ===
-expected="manifest.json photon_data.tar tiles.pmtiles valhalla_tiles.tar"
+expected="campgrounds.tcpack manifest.json photon_data.tar tiles.pmtiles valhalla_tiles.tar"
 actual=$(cd "$SCRATCH" && ls | sort | tr '\n' ' ' | sed 's/ $//')
 expected_sorted=$(printf '%s\n' $expected | sort | tr '\n' ' ' | sed 's/ $//')
 if [ "$actual" != "$expected_sorted" ]; then
@@ -101,7 +101,7 @@ if [ "$actual" != "$expected_sorted" ]; then
     printf '    1. The zip was not produced by build.sh (a hand-assembled bundle would\n' >&2
     printf '       often have extra files or miss one).\n' >&2
     printf '    2. The zip was truncated during download or upload.\n' >&2
-    printf '    3. build.sh Stage 5 (Package) was interrupted; re-run build.sh with\n' >&2
+    printf '    3. build.sh Stage 6 (Package) was interrupted; re-run build.sh with\n' >&2
     printf '       --force on the missing artifact stage.\n' >&2
     exit 1
 fi

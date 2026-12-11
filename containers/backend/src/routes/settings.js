@@ -2,6 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const router = express.Router();
+const gnssSimulator = require('../services/gnss-simulator');
 
 const CA_CERT_PATH = path.join('/app/certs', 'ca.pem');
 
@@ -25,6 +26,7 @@ module.exports = (db) => {
             const data = await settings.findOne({ _id: 'main' });
             res.json({
                 ...data,
+                simulate_location: gnssSimulator.getState(),
                 available_timezones: VALID_TIMEZONES
             });
         } catch (error) {
@@ -90,8 +92,20 @@ module.exports = (db) => {
                 updates.trailer_axles = n;
             }
 
-            if (Object.keys(updates).length === 0) {
+            // Applied by the simulator service, which stores it itself.
+            const simulate = req.body.simulate_location;
+            if (simulate !== undefined) {
+                const problem = gnssSimulator.validate(simulate);
+                if (problem) {
+                    return res.status(400).json({ error: problem });
+                }
+            }
+
+            if (Object.keys(updates).length === 0 && simulate === undefined) {
                 return res.status(400).json({ error: 'No valid fields to update' });
+            }
+            if (simulate !== undefined) {
+                await gnssSimulator.update(simulate);
             }
 
             updates.updated_at = new Date();
@@ -104,6 +118,7 @@ module.exports = (db) => {
             const data = await settings.findOne({ _id: 'main' });
             res.json({
                 ...data,
+                simulate_location: gnssSimulator.getState(),
                 available_timezones: VALID_TIMEZONES
             });
         } catch (error) {

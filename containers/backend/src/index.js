@@ -147,10 +147,20 @@ async function startServer() {
         const canBridge = require('./services/can-bridge');
         canBridge.init(mqttService, db);
 
+        // Simulated location (Settings > Maps) — when on, publishes a fixed
+        // fix on local/gps/* in place of Bearing's, for every consumer.
+        await require('./services/gnss-simulator').init(mqttService, db, broadcast);
+
         // Initialize Alarms service — subscribes to spoor/picket input topics
         // and pushes live active-sensor set over WebSocket.
         const alarmsService = require('./services/alarms-service');
         alarmsService.init(mqttService, db);
+
+        // Almanac campground map — watches GPS and publishes a retained
+        // drawing list of the campground the vehicle is at, from the map
+        // bundle's campgrounds.tcpack, on local/almanac/map.
+        const almanacMap = require('./services/almanac-map');
+        almanacMap.init(mqttService);
 
         // Connect cloud bridge if cloud is enabled
         const cloudBridge = require('./services/cloud-bridge');

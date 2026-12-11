@@ -59,6 +59,21 @@ services:
     entrypoint: ["/bin/sh", "/scripts/photon-fetch.sh"]
     mem_limit: 512m
 
+  # Campground extract — osmium + pyosmium (same image as pbf-update) cut every
+  # campground and the features inside it out of the merged PBF into
+  # campgrounds.tcpack, for the Almanac campground map. See
+  # scripts/campgrounds-build.sh.
+  campgrounds:
+    build:
+      context: ./docker/pbf-update
+    container_name: tc-maps-campgrounds-${REGION:-unset}
+    volumes:
+      - ./work/${REGION:?REGION env var required}/pbf:/pbf:ro
+      - ./work/${REGION:?REGION env var required}/campgrounds:/out
+      - ./scripts:/scripts:ro
+    entrypoint: ["/bin/sh", "/scripts/campgrounds-build.sh"]
+    mem_limit: 8g
+
   # PBF updater — pyosmium-based incremental update of the local Geofabrik
   # extract. Called by build.sh before Planetiler + Valhalla stages.
   pbf-update:

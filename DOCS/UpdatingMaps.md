@@ -7,6 +7,7 @@ A map bundle is a single `.zip` produced by `build/maps/build.sh` on your dev ma
 - `tiles.pmtiles` — vector map tiles (PMTiles v3)
 - `photon_data.tar` — search index (Photon geocoder); unpacked to `photon_data/` on the device
 - `valhalla_tiles.tar` — routing tiles (Valhalla); **stays packed** on the device
+- `campgrounds.tcpack` — campgrounds with their OpenStreetMap detail (campsites, cabins, amenities), used to draw the campground map on the TrailCurrent Almanac display; bundles built before it existed simply don't have campground maps
 - `manifest.json` — region, build date, per-artifact SHA256s
 
 Routing reads its tiles straight out of `valhalla_tiles.tar`, so the device deliberately leaves that one packed instead of unpacking it. Unpacking it is what caused long routes to freeze the device in July 2026 — see [`LongRouteFreeze.md`](LongRouteFreeze.md).

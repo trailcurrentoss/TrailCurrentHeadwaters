@@ -24,6 +24,10 @@ let energyState = {};
 
 let systemConfig = null;
 
+// While a simulated location is on, Bearing's position, motion and altitude
+// are not published; the simulator publishes its own fix instead.
+const gnssSimulator = require('./gnss-simulator');
+
 // ── CAN ID → parser table ───────────────────────────────────────────
 
 const CHARGE_TYPES = { 0: 'off', 2: 'fault', 3: 'bulk', 4: 'absorption', 5: 'float', 7: 'equalize' };
@@ -156,6 +160,7 @@ const parsers = {
 
     // ── GNSS stats (0x007) ─────────────────────────────────────────
     '0x007': (data, mqtt) => {
+        if (gnssSimulator.isActive()) return;
         const decoded = decodeBitArrays(data);
         mqtt.publish('local/gps/details', JSON.stringify({
             numberOfSatellites: decoded[0],
@@ -167,6 +172,7 @@ const parsers = {
 
     // ── GNSS altitude (0x008) ──────────────────────────────────────
     '0x008': (data, mqtt) => {
+        if (gnssSimulator.isActive()) return;
         const decoded = decodeBitArrays(data);
         const scaled = ((decoded[0] << 24) | (decoded[1] << 16) | (decoded[2] << 8) | decoded[3]) >>> 0;
         const altitudeInMeters = scaled / 100.0;
@@ -178,6 +184,7 @@ const parsers = {
 
     // ── GNSS LatLon (0x009) — sign-magnitude, ported verbatim ─────
     '0x009': (data, mqtt) => {
+        if (gnssSimulator.isActive()) return;
         // Use raw bit arrays for sign-magnitude decoding (not byte-level)
         const decoded = data.map(bitArray => {
             if (bitArray.length === 8) {

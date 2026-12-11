@@ -9,6 +9,7 @@
 #   inside the zip:
 #     manifest.json                   (region name lives here, not in a path)
 #     tiles.pmtiles
+#     campgrounds.tcpack            (campground detail for the Almanac map)
 #     photon_data.tar
 #     valhalla_tiles.tar
 #
@@ -290,9 +291,10 @@ PBF_DIR="${WORK_DIR}/pbf"
 PMTILES_DIR="${WORK_DIR}/pmtiles"
 PHOTON_DIR="${WORK_DIR}/photon"
 VALHALLA_DIR="${WORK_DIR}/valhalla"
+CAMPGROUNDS_DIR="${WORK_DIR}/campgrounds"
 STAGE_DIR="${WORK_DIR}/stage"
 
-mkdir -p "$PBF_DIR" "$PMTILES_DIR" "$PHOTON_DIR" "$VALHALLA_DIR" "$STAGE_DIR" "$DIST_DIR"
+mkdir -p "$PBF_DIR" "$PMTILES_DIR" "$PHOTON_DIR" "$VALHALLA_DIR" "$CAMPGROUNDS_DIR" "$STAGE_DIR" "$DIST_DIR"
 
 # Env exported for docker-compose.build.yml.
 export REGION
@@ -339,7 +341,7 @@ stage_should_skip() {
 # -----------------------------------------------------------------------------
 # pbf-update.sh is intrinsically idempotent (pyosmium-up-to-date is a no-op
 # when the PBF is current; --time-cond skips the initial download). Always run.
-log "=== Stage 1/5: PBF update ==="
+log "=== Stage 1/6: PBF update ==="
 run $COMPOSE -f "$COMPOSE_FILE" run --rm pbf-update
 
 if [ "$UPDATE_PBF_ONLY" -eq 1 ]; then
@@ -380,7 +382,7 @@ fi
 # -----------------------------------------------------------------------------
 # Stage 2: Planetiler → PMTiles
 # -----------------------------------------------------------------------------
-log "=== Stage 2/5: Planetiler → tiles.pmtiles ==="
+log "=== Stage 2/6: Planetiler → tiles.pmtiles ==="
 
 # Planetiler openmaptiles profile reads a single PBF, so if the region declares
 # multiple PBFs we merge them first with osmium (in the pbf-update container).
@@ -431,7 +433,7 @@ fi
 # -----------------------------------------------------------------------------
 # Stage 3: Photon dump download + extract
 # -----------------------------------------------------------------------------
-log "=== Stage 3/5: Photon dump ==="
+log "=== Stage 3/6: Photon dump ==="
 
 if ! stage_should_skip "3 (Photon)" "${PHOTON_DIR}/extracted/photon_data"; then
     run $COMPOSE -f "$COMPOSE_FILE" run --rm photon-fetch
@@ -478,7 +480,7 @@ fi
 # never exits on its own. We run detached, poll for the completion sentinel
 # (valhalla_tiles.tar), then stop the container. Robust regardless of what
 # env vars the image supports for "build only" mode.
-log "=== Stage 4/5: Valhalla tile build ==="
+log "=== Stage 4/6: Valhalla tile build ==="
 
 if ! stage_should_skip "4 (Valhalla)" "${VALHALLA_DIR}/valhalla_tiles.tar"; then
     if [ "$DRY_RUN" -eq 0 ]; then
@@ -566,9 +568,30 @@ if ! stage_should_skip "4 (Valhalla)" "${VALHALLA_DIR}/valhalla_tiles.tar"; then
 fi
 
 # -----------------------------------------------------------------------------
-# Stage 5: Package
+# Stage 5: Campgrounds
 # -----------------------------------------------------------------------------
-log "=== Stage 5/5: Package bundle ==="
+# The OpenMapTiles profile in Stage 2 reduces a campground to one POI and
+# drops campsites, cabins and dump stations. This stage keeps the raw OSM
+# detail for just the campgrounds (outline + everything inside a box around
+# each) so the backend can draw campground maps for the Almanac display.
+# Takes about a minute for California, ~10 minutes for North America.
+log "=== Stage 5/6: Campgrounds → campgrounds.tcpack ==="
+if ! stage_should_skip "5 (Campgrounds)" "${CAMPGROUNDS_DIR}/campgrounds.tcpack"; then
+    run $COMPOSE -f "$COMPOSE_FILE" run --rm campgrounds
+
+    if [ "$DRY_RUN" -eq 0 ] && [ ! -f "${CAMPGROUNDS_DIR}/campgrounds.tcpack" ]; then
+        printf '\n[build.sh] ERROR: Stage 5 (Campgrounds) did not produce campgrounds.tcpack.\n' >&2
+        printf '  Expected: %s\n' "${CAMPGROUNDS_DIR}/campgrounds.tcpack" >&2
+        printf '\n  To see what happened:\n' >&2
+        printf '    docker logs "$(docker ps -aq --filter name=tc-maps-campgrounds --latest)" 2>&1 | tail -50\n' >&2
+        exit 1
+    fi
+fi
+
+# -----------------------------------------------------------------------------
+# Stage 6: Package
+# -----------------------------------------------------------------------------
+log "=== Stage 6/6: Package bundle ==="
 
 if [ "$DRY_RUN" -eq 1 ]; then
     log "(dry-run: skipping tar / hash / zip / manifest)"
@@ -581,6 +604,9 @@ mkdir -p "$STAGE_DIR"
 
 log "staging tiles.pmtiles"
 cp "${PMTILES_DIR}/tiles.pmtiles" "${STAGE_DIR}/tiles.pmtiles"
+
+log "staging campgrounds.tcpack"
+cp "${CAMPGROUNDS_DIR}/campgrounds.tcpack" "${STAGE_DIR}/campgrounds.tcpack"
 
 log "tarring photon_data → photon_data.tar (this can take a while)"
 tar -C "${PHOTON_DIR}/extracted" -cf "${STAGE_DIR}/photon_data.tar" photon_data
@@ -596,6 +622,8 @@ sha_valhalla=$(sha256_of "${STAGE_DIR}/valhalla_tiles.tar")
 sz_tiles=$(size_of "${STAGE_DIR}/tiles.pmtiles")
 sz_photon=$(size_of "${STAGE_DIR}/photon_data.tar")
 sz_valhalla=$(size_of "${STAGE_DIR}/valhalla_tiles.tar")
+sha_camps=$(sha256_of "${STAGE_DIR}/campgrounds.tcpack")
+sz_camps=$(size_of "${STAGE_DIR}/campgrounds.tcpack")
 
 log "writing manifest.json"
 python3 - "$STAGE_DIR/manifest.json" <<PY
@@ -609,7 +637,8 @@ manifest = {
   "artifacts": {
     "tiles.pmtiles":       {"sha256": "${sha_tiles}",    "bytes": ${sz_tiles}},
     "photon_data.tar":     {"sha256": "${sha_photon}",   "bytes": ${sz_photon}},
-    "valhalla_tiles.tar":  {"sha256": "${sha_valhalla}", "bytes": ${sz_valhalla}}
+    "valhalla_tiles.tar":  {"sha256": "${sha_valhalla}", "bytes": ${sz_valhalla}},
+    "campgrounds.tcpack":  {"sha256": "${sha_camps}",    "bytes": ${sz_camps}}
   },
   "odbl_notice": "Map data © OpenStreetMap contributors, distributed under the Open Database License (ODbL) v1.0 (https://opendatacommons.org/licenses/odbl/). Anyone redistributing this bundle must retain attribution and comply with ODbL share-alike requirements.",
   "build_tool_versions": {
@@ -633,7 +662,8 @@ fi
 log "creating $BUNDLE"
 # -j strips paths so the archive is flat, matching what map-watcher expects.
 ( cd "$STAGE_DIR" && zip -0 -j "$BUNDLE" \
-    manifest.json tiles.pmtiles photon_data.tar valhalla_tiles.tar )
+    manifest.json tiles.pmtiles photon_data.tar valhalla_tiles.tar \
+    campgrounds.tcpack )
 
 log "done."
 log "bundle: $BUNDLE"

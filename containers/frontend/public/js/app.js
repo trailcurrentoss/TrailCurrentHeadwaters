@@ -177,9 +177,8 @@ class App {
         // Alarm bell + banner + pill are managed by AppShell via AlertHost
         // (Phase 3). The alarmBell singleton is started inside AppShell.mount.
 
-        // Install the GNSS-simulator emit wrapper BEFORE wsClient.connect() so
-        // any latlon/gnss_details frames that arrive before consumers subscribe
-        // still pass through the interceptor.
+        // Simulated-location state (a rig setting): load it and follow
+        // changes made from other browsers.
         gnssSimulator.init();
 
         // Connect WebSocket

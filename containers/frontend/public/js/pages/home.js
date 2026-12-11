@@ -1,16 +1,9 @@
 // Home page - Lights
 import { API, wsClient } from '../api.js';
 import { LightsGrid } from '../components/light-button.js';
-import { reverseGeocode, formatPlace } from '../services/reverse-geocode.js';
-import { units } from '../services/units.js';
 
 let lightsGrid = null;
 let alarmEnabled = false;
-let lastLatLon = null;      // { lat, lon } — most recent GNSS reading
-let lastAltitudeFeet = null;
-let latlonHandler = null;
-let altHandler = null;
-let unitsHandler = null;
 
 function greetingWord() {
     const h = new Date().getHours();
@@ -26,37 +19,13 @@ function dateLine() {
     });
 }
 
-function elevationLine(feet) {
-    if (feet === null || feet === undefined || Number.isNaN(feet)) return '';
-    const value = units.formatAltitude(feet);
-    // formatAltitude returns a bare number string; format with grouping
-    // for readability ("4,026 ft" vs "4026 ft").
-    const asNum = Number(value);
-    const withCommas = Number.isFinite(asNum) ? asNum.toLocaleString() : value;
-    return `${withCommas} ${units.altitudeLabel()}`;
-}
-
-async function updateGreetingSubtitle() {
-    const subEl = document.getElementById('home-greeting-sub');
-    if (!subEl) return;
-    const parts = [dateLine()];
-    if (lastLatLon) {
-        const place = await reverseGeocode(lastLatLon.lat, lastLatLon.lon);
-        const label = formatPlace(place);
-        if (label) parts.push(label);
-    }
-    const elev = elevationLine(lastAltitudeFeet);
-    if (elev) parts.push(elev);
-    subEl.textContent = parts.join(' · ');
-}
-
 export const homePage = {
     render() {
         return `
             <section class="page-home">
                 <header class="home-greeting">
                     <h1 class="home-greeting-title">${greetingWord()}</h1>
-                    <span id="home-greeting-sub" class="home-greeting-sub">${dateLine()}</span>
+                    <span class="home-greeting-sub">${dateLine()}</span>
                 </header>
                 <div class="home-grid">
                     <div class="home-panel lights-panel">
@@ -85,26 +54,6 @@ export const homePage = {
     },
 
     async init() {
-        // Subscribe to GNSS updates for the greeting subtitle. Reverse geocode
-        // is throttled internally via ~500m tile caching, so re-invoking on
-        // every reading is fine.
-        latlonHandler = (data) => {
-            if (data && typeof data.latitude === 'number' && typeof data.longitude === 'number') {
-                lastLatLon = { lat: data.latitude, lon: data.longitude };
-                updateGreetingSubtitle();
-            }
-        };
-        altHandler = (data) => {
-            if (data && typeof data.altitudeFeet === 'number') {
-                lastAltitudeFeet = data.altitudeFeet;
-                updateGreetingSubtitle();
-            }
-        };
-        wsClient.on('latlon', latlonHandler);
-        wsClient.on('alt', altHandler);
-        unitsHandler = () => updateGreetingSubtitle();
-        units.addEventListener('change', unitsHandler);
-
         // Initialize lights (only show panel if modules provide lights)
         try {
             const lights = await API.getLights();
@@ -165,18 +114,6 @@ export const homePage = {
         if (lightsGrid) {
             lightsGrid.cleanup();
             lightsGrid = null;
-        }
-        if (latlonHandler) {
-            wsClient.off('latlon', latlonHandler);
-            latlonHandler = null;
-        }
-        if (altHandler) {
-            wsClient.off('alt', altHandler);
-            altHandler = null;
-        }
-        if (unitsHandler) {
-            units.removeEventListener('change', unitsHandler);
-            unitsHandler = null;
         }
         alarmEnabled = false;
     }

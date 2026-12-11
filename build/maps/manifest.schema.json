@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://trailcurrent.com/schemas/map-bundle-manifest.schema.json",
   "title": "Map bundle manifest",
-  "description": "Metadata for a map data bundle (PMTiles + Photon index + Valhalla tiles). Region name lives inside this file, not in any filesystem path.",
+  "description": "Metadata for a map data bundle (PMTiles + Photon index + Valhalla tiles + campground extract). Region name lives inside this file, not in any filesystem path.",
   "type": "object",
   "required": [
     "schema_version",
@@ -47,7 +47,11 @@
       "properties": {
         "tiles.pmtiles": { "$ref": "#/$defs/artifact" },
         "photon_data.tar": { "$ref": "#/$defs/artifact" },
-        "valhalla_tiles.tar": { "$ref": "#/$defs/artifact" }
+        "valhalla_tiles.tar": { "$ref": "#/$defs/artifact" },
+        "campgrounds.tcpack": {
+          "$ref": "#/$defs/artifact",
+          "description": "Campgrounds with the OSM features inside them, for the Almanac campground map (build/maps/scripts/campgrounds.py). Optional so bundles built before it existed stay valid; without it the backend tells the Almanac there is no campground data."
+        }
       }
     },
     "odbl_notice": {

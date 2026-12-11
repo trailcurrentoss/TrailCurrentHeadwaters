@@ -77,18 +77,19 @@ export const mapsGroup = {
                 <h1 class="section-title">Maps</h1>
                 <div class="settings-container" id="maps-container">
 
-                    <!-- Simulate Location — pins the map + driving dashboard to
-                         a fixed lat/lon so screen recordings don't reveal the
-                         real vehicle position. When active, incoming Bearing
-                         GNSS is dropped and a synthetic fix is published each
-                         second; the map's location dot recolors to signal that
+                    <!-- Simulate Location — pins the whole rig to a fixed
+                         lat/lon (a backend setting). When active, the backend
+                         stops publishing Bearing's GNSS and publishes the
+                         simulated fix each second on local/gps/*, so the map,
+                         the Almanac and the cloud all follow it; the map's
+                         location dot recolors to signal that
                          the position is no longer live. -->
                     <div class="card settings-item-vertical" id="simulate-location-card">
                         <div class="settings-item-header">
                             <span class="settings-label">Simulate Location</span>
                             <p class="settings-description">
-                                Ignore live GNSS from Bearing and pin the map + driving dashboard to a fixed lat/lon.
-                                Useful for screen recordings — the location dot changes color to make clear the position is simulated.
+                                Ignore live GNSS from Bearing and pin the whole rig — map, driving dashboard, Almanac and cloud — to a fixed lat/lon.
+                                Useful for screen recordings and for testing campground maps — the location dot changes color to make clear the position is simulated.
                             </p>
                         </div>
                         <div class="settings-units-container">
