@@ -50,15 +50,25 @@ CM5/image/splash/
 *.output
 build_*.log
 
-# IDE and tool-specific files
+# IDE files
+.idea/
+.vscode/
+trailcurrent@*
+
+# AI agent configuration (local only — never commit)
 .claude
 .claude/
 .claude.md
-.idea/
-.vscode/
 CLAUDE.md
-CLAUDE.MDtrailcurrent@*
-ziZVcFI9
+CLAUDE.MD
+.cursorrules
+.cursor/
+.github/copilot*
+.aider*
+.continue/
+.codeium/
+.tabnine*
+.sourcery.yaml
 
 # Local execution plans / roadmaps (agent-generated, not distributed)
 PLANS/

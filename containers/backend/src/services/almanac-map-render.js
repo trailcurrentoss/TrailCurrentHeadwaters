@@ -7,7 +7,7 @@
 // Input: campgrounds.tcpack from the applied map bundle (built by
 // build/maps/scripts/campgrounds.py; format documented there).
 //
-// Output: a drawing list for the Almanac's 268x405 map panel, already
+// Output: a drawing list for the Almanac's 497x336 map panel, already
 // projected to panel pixels, simplified and clipped. The Almanac draws it
 // with its own renderer. Wire format (little-endian), version 1:
 //
@@ -37,10 +37,10 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 
 const FORMAT_VERSION = 1;
-const RENDERER_VERSION = 1;  // bump when the drawing for the same data changes
+const RENDERER_VERSION = 2;  // bump when the drawing for the same data changes
 
-const MAP_W = 268;
-const MAP_H = 405;
+const MAP_W = 497;
+const MAP_H = 336;
 const MAX_PAYLOAD = 24 * 1024;
 
 const STATUS_NONE = 0;
